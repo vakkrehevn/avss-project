@@ -1,0 +1,9 @@
+_target_: src.model.ConvTasNet
+num_sources: 2
+encoder_channels: 512
+bottleneck_channels: 128
+hidden_channels: 512
+encoder_kernel_size: 16
+tcn_kernel_size: 3
+num_layers: 8
+num_repeats: 3
