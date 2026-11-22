@@ -1,3 +1,4 @@
+from src.metrics.prepare import prepare_metrics
 from src.metrics.tracker import MetricTracker
 from src.trainer.base_trainer import BaseTrainer
 
@@ -51,8 +52,9 @@ class Trainer(BaseTrainer):
         for loss_name in self.config.writer.loss_names:
             metrics.update(loss_name, batch[loss_name].item())
 
+        prepare_metrics(batch)
         for met in metric_funcs:
-            metrics.update(met.name, met(**batch))
+            metrics.update(met.name, met(**batch), n=len(batch["lengths"]))
         return batch
 
     def _log_batch(self, batch_idx, batch, mode="train"):
