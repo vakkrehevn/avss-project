@@ -19,12 +19,18 @@ def prepare_metrics(batch):
     batch["reodered_predictions"] = reodered
     batch["si_snr_mix"] = si_snr(batch["mix"][:, None, :], sources, lengths).squeeze(1)
 
-    scores = []
-    baselines = []
-    for index, length in enumerate(lengths):
-        length = int(length)
-        target = sources[index, :, :length]
-        scores.append(signal_distortion_ratio(reodered[index, :, :length], target))
-        baselines.append(signal_distortion_ratio(batch["mix"][index, :length].expand_as(target), target))
-    batch["sdr"] = torch.stack(scores)
-    batch["sdr_mix"] = torch.stack(baselines)
+    if (lengths == lengths[0]).all():
+        length = int(lengths[0])
+        target = sources[:, :, :length]
+        batch["sdr"] = signal_distortion_ratio(reodered[:, :, :length], target)
+        batch["sdr_mix"] = signal_distortion_ratio(batch["mix"][:, None, :length].expand_as(target), target)
+    else:
+        scores = []
+        baselines = []
+        for index, length in enumerate(lengths):
+            length = int(length)
+            target = sources[index, :, :length]
+            scores.append(signal_distortion_ratio(reodered[index, :, :length], target))
+            baselines.append(signal_distortion_ratio(batch["mix"][index, :length].expand_as(target), target))
+        batch["sdr"] = torch.stack(scores)
+        batch["sdr_mix"] = torch.stack(baselines)

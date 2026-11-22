@@ -12,6 +12,14 @@ class PESQ(BaseMetric):
 
     @torch.no_grad()
     def __call__(self, reodered_predictions, sources, lengths, **batch):
+        if (lengths == lengths[0]).all():
+            length = int(lengths[0])
+            scores = perceptual_evaluation_speech_quality(
+                reodered_predictions[:, :, :length], sources[:, :, :length],
+                fs=self.sample_rate, mode=self.mode
+            )
+            return scores.mean().item()
+
         total = 0.0
         for index, length in enumerate(lengths):
             length = int(length)
