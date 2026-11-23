@@ -1,0 +1,13 @@
+_target_: src.model.TasNet
+num_sources: 2
+encoder_channels: 512
+encoder_kernel_size: 16
+separator:
+  _target_: src.model.TCN
+  encoder_channels: ${model.encoder_channels}
+  num_sources: ${model.num_sources}
+  bottleneck_channels: 128
+  hidden_channels: 512
+  kernel_size: 3
+  num_layers: 8
+  num_repeats: 3
