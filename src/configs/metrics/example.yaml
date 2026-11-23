@@ -1,21 +1,22 @@
-device: "auto"
-train: # metrics that are calculated during training
-  - _target_: src.metrics.ExampleMetric
-    metric:
-      _target_: torchmetrics.classification.MulticlassAccuracy
-      num_classes: 10
-    device: ${metrics.device}
-    name: "TRAIN_MulticlassAccuracy" # just an example to see difference
-inference: # metrics that are calculated during inference (eval)
-  - _target_: src.metrics.ExampleMetric
-    metric:
-      _target_: torchmetrics.classification.MulticlassAccuracy
-      num_classes: 10
-    device: ${metrics.device}
-    name: "MulticlassAccuracy"
-  - _target_: src.metrics.ExampleMetric
-    metric:
-      _target_: torchmetrics.classification.MulticlassAccuracy
-      num_classes: 10
-    device: ${metrics.device}
-    name: "MulticlassAccuracy2.0"
+train:
+  - _target_: src.metrics.SISNR
+  - _target_: src.metrics.SISNR
+    name: SI-SNRi
+    improvement: true
+  - _target_: src.metrics.SDR
+  - _target_: src.metrics.SDR
+    name: SDRi
+    improvement: true
+  - _target_: src.metrics.PESQ
+  - _target_: src.metrics.STOI
+inference:
+  - _target_: src.metrics.SISNR
+  - _target_: src.metrics.SISNR
+    name: SI-SNRi
+    improvement: true
+  - _target_: src.metrics.SDR
+  - _target_: src.metrics.SDR
+    name: SDRi
+    improvement: true
+  - _target_: src.metrics.PESQ
+  - _target_: src.metrics.STOI
