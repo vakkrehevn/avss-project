@@ -12,7 +12,7 @@ def collate_fn(dataset_items: list[dict]):
             batch_first=True,
             padding_value=0.0,
         ),
-        "audio_length": torch.tensor(
+        "lengths": torch.tensor(
             [item["audio_length"] for item in dataset_items],
             dtype=torch.long,
         ),
