@@ -1,7 +1,7 @@
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 
 
-class BaseMetric:
+class BaseMetric(ABC):
     """
     Base class for all metrics
     """
@@ -19,4 +19,4 @@ class BaseMetric:
         Defines metric calculation logic for a given batch.
         Can use external functions (like TorchMetrics) or custom ones.
         """
-        raise NotImplementedError()
+        pass
