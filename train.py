@@ -24,8 +24,8 @@ def main(config):
     """
     set_random_seed(config.trainer.seed)
 
-    project_config = OmegaConf.to_container(config)
     logger = setup_saving_and_logging(config)
+    project_config = OmegaConf.to_container(config, resolve=True)
     writer = instantiate(config.writer, logger, project_config)
 
     if config.trainer.device == "auto":
