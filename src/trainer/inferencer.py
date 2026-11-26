@@ -139,7 +139,7 @@ class Inferencer(BaseTrainer):
             raise ValueError("predictions contain NaN or Inf")
 
         for i in range(batch_size):
-            length = int(batch["audio_length"][i])
+            length = int(batch["lengths"][i])
             if length <= 0 or predictions.shape[-1] < length:
                 raise ValueError("predictions are shorter than the input audio")
             if self.save_path is not None:
