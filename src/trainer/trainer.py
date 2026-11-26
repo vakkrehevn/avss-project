@@ -1,4 +1,5 @@
 from src.metrics.prepare import prepare_metrics
+from src.metrics.sdr import SDR
 from src.metrics.tracker import MetricTracker
 from src.trainer.base_trainer import BaseTrainer
 
@@ -45,14 +46,14 @@ class Trainer(BaseTrainer):
             batch["loss"].backward()  # sum of all losses is always called loss
             self._clip_grad_norm()
             self.optimizer.step()
-            if self.lr_scheduler is not None:
-                self.lr_scheduler.step()
 
         # update metrics for each loss (in case of multiple losses)
         for loss_name in self.config.writer.loss_names:
-            metrics.update(loss_name, batch[loss_name].item())
+            metrics.update(loss_name, batch[loss_name].item(), n=len(batch["lengths"]))
 
-        prepare_metrics(batch)
+        prepare_metrics(
+            batch, compute_sdr=any(isinstance(m, SDR) for m in metric_funcs)
+        )
         for met in metric_funcs:
             metrics.update(met.name, met(**batch), n=len(batch["lengths"]))
         return batch
@@ -69,13 +70,23 @@ class Trainer(BaseTrainer):
             mode (str): train or inference. Defines which logging
                 rules to apply.
         """
-        # method to log data from you batch
-        # such as audio, text or images, for example
-
-        # logging scheme might be different for different partitions
-        if mode == "train":  # the method is called only every self.log_step steps
-            # Log Stuff
-            pass
-        else:
-            # Log Stuff
-            pass
+        sample_rate = self.config.sample_rate
+        num_examples = min(
+            self.config.writer.get("num_audio", 1), len(batch["lengths"])
+        )
+        for i in range(num_examples):
+            length = int(batch["lengths"][i])
+            self.writer.add_audio(
+                f"mix_{i}", batch["mix"][i, :length], sample_rate=sample_rate
+            )
+            for source_idx in range(batch["sources"].shape[1]):
+                self.writer.add_audio(
+                    f"target_{i}_{source_idx}",
+                    batch["sources"][i, source_idx, :length],
+                    sample_rate=sample_rate,
+                )
+                self.writer.add_audio(
+                    f"prediction_{i}_{source_idx}",
+                    batch["reodered_predictions"][i, source_idx, :length],
+                    sample_rate=sample_rate,
+                )

@@ -1,0 +1,18 @@
+train:
+  - _target_: src.metrics.SISNR
+  - _target_: src.metrics.SISNR
+    name: SI-SNRi
+    improvement: true
+inference:
+  - _target_: src.metrics.SISNR
+  - _target_: src.metrics.SISNR
+    name: SI-SNRi
+    improvement: true
+  - _target_: src.metrics.SDR
+  - _target_: src.metrics.SDR
+    name: SDRi
+    improvement: true
+  - _target_: src.metrics.PESQ
+    sample_rate: ${sample_rate}
+  - _target_: src.metrics.STOI
+    sample_rate: ${sample_rate}

@@ -1,4 +1,5 @@
 from abc import abstractmethod
+from itertools import islice
 
 import torch
 from numpy import inf
@@ -65,12 +66,14 @@ class BaseTrainer:
 
         self.logger = logger
         self.log_step = config.trainer.get("log_step", 50)
+        if self.log_step <= 0:
+            raise ValueError("log_step must be positive")
 
         self.model = model
         self.criterion = criterion
         self.optimizer = optimizer
         self.lr_scheduler = lr_scheduler
-        self.batch_transforms = batch_transforms
+        self.batch_transforms = batch_transforms or {}
 
         # define dataloaders
         self.train_dataloader = dataloaders["train"]
@@ -81,6 +84,9 @@ class BaseTrainer:
             # iteration-based training
             self.train_dataloader = inf_loop(self.train_dataloader)
             self.epoch_len = epoch_len
+
+        if self.epoch_len <= 0:
+            raise ValueError("Training epoch must contain at least one batch")
 
         self.evaluation_dataloaders = {
             k: v for k, v in dataloaders.items() if k != "train"
@@ -165,6 +171,8 @@ class BaseTrainer:
         for epoch in range(self.start_epoch, self.epochs + 1):
             self._last_epoch = epoch
             result = self._train_epoch(epoch)
+            if self.lr_scheduler is not None:
+                self.lr_scheduler.step()
 
             # save logged information into logs dict
             logs = {"epoch": epoch}
@@ -202,8 +210,13 @@ class BaseTrainer:
         self.train_metrics.reset()
         self.writer.set_step((epoch - 1) * self.epoch_len)
         self.writer.add_scalar("epoch", epoch)
+        num_batches = 0
         for batch_idx, batch in enumerate(
-            tqdm(self.train_dataloader, desc="train", total=self.epoch_len)
+            tqdm(
+                islice(self.train_dataloader, self.epoch_len),
+                desc="train",
+                total=self.epoch_len,
+            )
         ):
             try:
                 batch = self.process_batch(
@@ -213,34 +226,34 @@ class BaseTrainer:
             except torch.cuda.OutOfMemoryError as e:
                 if self.skip_oom:
                     self.logger.warning("OOM on batch. Skipping batch.")
+                    self.optimizer.zero_grad(set_to_none=True)
                     torch.cuda.empty_cache()  # free some memory
                     continue
                 else:
                     raise e
 
             self.train_metrics.update("grad_norm", self._get_grad_norm())
+            num_batches += 1
 
             # log current results
-            if batch_idx % self.log_step == 0:
-                self.writer.set_step((epoch - 1) * self.epoch_len + batch_idx)
+            if (batch_idx + 1) % self.log_step == 0 or batch_idx + 1 == self.epoch_len:
+                self.writer.set_step((epoch - 1) * self.epoch_len + batch_idx + 1)
                 self.logger.debug(
                     "Train Epoch: {} {} Loss: {:.6f}".format(
-                        epoch, self._progress(batch_idx), batch["loss"].item()
+                        epoch, self._progress(batch_idx + 1), batch["loss"].item()
                     )
                 )
                 self.writer.add_scalar(
-                    "learning rate", self.lr_scheduler.get_last_lr()[0]
+                    "learning rate", self.optimizer.param_groups[0]["lr"]
                 )
                 self._log_scalars(self.train_metrics)
                 self._log_batch(batch_idx, batch)
-                # we don't want to reset train metrics at the start of every epoch
-                # because we are interested in recent train metrics
-                last_train_metrics = self.train_metrics.result()
-                self.train_metrics.reset()
-            if batch_idx + 1 >= self.epoch_len:
-                break
 
-        logs = last_train_metrics
+        if num_batches == 0:
+            raise RuntimeError("No training batches were processed")
+        logs = self.train_metrics.result()
+        self.writer.set_step(epoch * self.epoch_len)
+        self._log_scalars(self.train_metrics)
 
         # Run val/test
         for part, dataloader in self.evaluation_dataloaders.items():
@@ -263,6 +276,8 @@ class BaseTrainer:
         self.is_train = False
         self.model.eval()
         self.evaluation_metrics.reset()
+        if len(dataloader) == 0:
+            raise ValueError(f"Empty evaluation dataloader: {part}")
         with torch.no_grad():
             for batch_idx, batch in tqdm(
                 enumerate(dataloader),
@@ -468,7 +483,11 @@ class BaseTrainer:
             "epoch": epoch,
             "state_dict": self.model.state_dict(),
             "optimizer": self.optimizer.state_dict(),
-            "lr_scheduler": self.lr_scheduler.state_dict(),
+            "lr_scheduler": (
+                self.lr_scheduler.state_dict()
+                if self.lr_scheduler is not None
+                else None
+            ),
             "monitor_best": self.mnt_best,
             "config": self.config,
         }
@@ -523,7 +542,8 @@ class BaseTrainer:
             )
         else:
             self.optimizer.load_state_dict(checkpoint["optimizer"])
-            self.lr_scheduler.load_state_dict(checkpoint["lr_scheduler"])
+            if self.lr_scheduler is not None:
+                self.lr_scheduler.load_state_dict(checkpoint["lr_scheduler"])
 
         self.logger.info(
             f"Checkpoint loaded. Resume training from epoch {self.start_epoch}"

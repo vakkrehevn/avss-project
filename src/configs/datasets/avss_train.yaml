@@ -1,0 +1,11 @@
+train:
+  _target_: src.datasets.CustomDirDataset
+  audio_dir: ${oc.env:AVSS_DATA_DIR}/audio/train
+  require_targets: true
+  sample_rate: ${sample_rate}
+
+val:
+  _target_: src.datasets.CustomDirDataset
+  audio_dir: ${oc.env:AVSS_DATA_DIR}/audio/val
+  require_targets: true
+  sample_rate: ${sample_rate}
