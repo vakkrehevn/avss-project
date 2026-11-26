@@ -128,6 +128,31 @@ To run inference (evaluate the model or save predictions):
 python3 inference.py HYDRA_CONFIG_ARGUMENTS
 ```
 
+## Инференс разделения аудио
+
+Запускайте команды из корня проекта. Входная папка должна содержать папку `mix` с монофоническими записями с частотой 16 кГц. Исходные голоса и папки `s1` и `s2` для инференса не нужны:
+
+```text
+data/input/
+└── mix/
+    ├── first.wav
+    └── second.wav
+```
+
+Укажите путь к чекпоинту с `state_dict`, входной папке и результатам через Hydra. Например, для запуска на CPU:
+
+```bash
+# Conv-TasNet
+python inference.py model=conv_tasnet inferencer.device=cpu datasets.inference.audio_dir=data/input inferencer.from_pretrained=saved/conv_tasnet.pth inferencer.save_path=results/conv_tasnet
+
+# DPRNN
+python inference.py model=dprnn_tasnet inferencer.device=cpu datasets.inference.audio_dir=data/input inferencer.from_pretrained=saved/dprnn_tasnet.pth inferencer.save_path=results/dprnn_tasnet
+```
+
+Относительный `inferencer.save_path` отсчитывается от `data/saved`. Поэтому для первого примера результаты будут находиться в `data/saved/results/conv_tasnet/inference/s1/` и `data/saved/results/conv_tasnet/inference/s2/`; для второго — в `data/saved/results/dprnn_tasnet/inference/s1/` и `data/saved/results/dprnn_tasnet/inference/s2/`. Имена записей сохраняются с расширением `.wav`, длина соответствует входной записи.
+
+Конфигурация модели должна совпадать с конфигурацией при обучении чекпоинта. Conv-TasNet проверен с обученным чекпоинтом model_best.pth на трёх валидационных смесях. DPRNN проверен только на случайных весах. Качество разделения метриками пока не оценивалось.
+
 ## Useful Links:
 
 You may find the following links useful:

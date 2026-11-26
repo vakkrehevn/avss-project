@@ -1,0 +1,6 @@
+inference:
+  _target_: src.datasets.CustomDirDataset
+  audio_dir: ???
+  require_targets: false
+  sample_rate: 16000
+  augmentation: null

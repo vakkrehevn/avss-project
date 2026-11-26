@@ -1,3 +1,6 @@
+from pathlib import Path
+
+import soundfile as sf
 import torch
 from tqdm.auto import tqdm
 
@@ -69,7 +72,7 @@ class Inferencer(BaseTrainer):
 
         # define metrics
         self.metrics = metrics
-        if self.metrics is not None:
+        if self.metrics is not None and self.metrics["inference"]:
             self.evaluation_metrics = MetricTracker(
                 *[m.name for m in self.metrics["inference"]],
                 writer=None,
@@ -128,29 +131,27 @@ class Inferencer(BaseTrainer):
             for met in self.metrics["inference"]:
                 metrics.update(met.name, met(**batch), n=len(batch["lengths"]))
 
-        # Some saving logic. This is an example
-        # Use if you need to save predictions on disk
-
-        batch_size = batch["logits"].shape[0]
-        current_id = batch_idx * batch_size
+        predictions = outputs["predictions"]
+        batch_size = batch["mix"].shape[0]
+        if predictions.ndim != 3 or predictions.shape[:2] != (batch_size, 2):
+            raise ValueError("predictions must have shape [B, 2, T]")
+        if not torch.isfinite(predictions).all():
+            raise ValueError("predictions contain NaN or Inf")
 
         for i in range(batch_size):
-            # clone because of
-            # https://github.com/pytorch/pytorch/issues/1995
-            logits = batch["logits"][i].clone()
-            label = batch["labels"][i].clone()
-            pred_label = logits.argmax(dim=-1)
-
-            output_id = current_id + i
-
-            output = {
-                "pred_label": pred_label,
-                "label": label,
-            }
-
+            length = int(batch["audio_length"][i])
+            if length <= 0 or predictions.shape[-1] < length:
+                raise ValueError("predictions are shorter than the input audio")
             if self.save_path is not None:
-                # you can use safetensors or other lib here
-                torch.save(output, self.save_path / part / f"output_{output_id}.pth")
+                filename = Path(batch["filename"][i]).with_suffix(".wav").name
+                for source in range(2):
+                    signal = predictions[i, source, :length].detach().cpu().numpy()
+                    sf.write(
+                        self.save_path / part / f"s{source + 1}" / filename,
+                        signal,
+                        self.config.datasets[part].sample_rate,
+                        subtype="FLOAT",
+                    )
 
         return batch
 
@@ -168,11 +169,13 @@ class Inferencer(BaseTrainer):
         self.is_train = False
         self.model.eval()
 
-        self.evaluation_metrics.reset()
+        if self.evaluation_metrics is not None:
+            self.evaluation_metrics.reset()
 
         # create Save dir
         if self.save_path is not None:
-            (self.save_path / part).mkdir(exist_ok=True, parents=True)
+            for source in ("s1", "s2"):
+                (self.save_path / part / source).mkdir(exist_ok=True, parents=True)
 
         with torch.no_grad():
             for batch_idx, batch in tqdm(
@@ -187,4 +190,4 @@ class Inferencer(BaseTrainer):
                     metrics=self.evaluation_metrics,
                 )
 
-        return self.evaluation_metrics.result()
+        return self.evaluation_metrics.result() if self.evaluation_metrics is not None else {}
