@@ -14,16 +14,21 @@ class CustomDirDataset(BaseDataset):
         sample_rate=16000,
         limit=None,
         shuffle_index=False,
+        augmentation=None,
     ):
+        if augmentation is not None and not require_targets:
+            raise ValueError("Augmentation requires reference signals")
+
+        self.augmentation = augmentation
+        self.require_targets = require_targets
+        self.sample_rate = sample_rate
+
         root = Path(audio_dir).expanduser()
         if not (root / "mix").is_dir():
             root = root / "audio"
 
         if not (root / "mix").is_dir():
             raise FileNotFoundError(f"No mix folder in {audio_dir}")
-
-        self.require_targets = require_targets
-        self.sample_rate = sample_rate
 
         extensions = {".wav", ".flac", ".mp3"}
         files = sorted(
@@ -98,5 +103,8 @@ class CustomDirDataset(BaseDataset):
                 raise ValueError(f"{item['filename']}: different audio lengths")
 
             item["sources"] = torch.stack(sources)
+
+        if self.augmentation is not None:
+            item = self.augmentation(item)
 
         return item
