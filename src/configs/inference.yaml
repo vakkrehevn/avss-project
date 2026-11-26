@@ -1,5 +1,5 @@
 defaults:
-  - model: conv_tasnet
+  - model: dprnn_tasnet
   - metrics: inference_none
   - datasets: inference
   - dataloader: inference
