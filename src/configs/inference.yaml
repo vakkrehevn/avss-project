@@ -1,13 +1,13 @@
 defaults:
-  - model: baseline
-  - metrics: example
-  - datasets: example_eval # we do not want to run inference on training data
-  - dataloader: example
-  - transforms: example
+  - model: conv_tasnet
+  - metrics: inference_none
+  - datasets: inference
+  - dataloader: inference
+  - transforms: inference_none
   - _self_
 inferencer:
-  device_tensors: ["data_object", "labels"] # which tensors should be on device (ex. GPU)
+  device_tensors: ["mix"]
   device: auto # device name or "auto"
-  save_path: "example" # any name here, can be a dataset name
+  save_path: "inference" # relative to data/saved, or an absolute path
   seed: 1
   from_pretrained: "saved/model_best.pth" # path to the pretrained model
